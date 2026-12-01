@@ -167,8 +167,9 @@ The first milestone is complete when the following workflow works:
 2. React sends the image to the FastAPI backend.
 3. The backend assigns the image a unique item ID.
 4. The backend saves the image separately from the database.
-5. The backend returns basic clothing metadata.
-6. React displays the uploaded item in the wardrobe gallery.
+5. The backend returns the submitted clothing metadata, content type, image size, and upload message.
+6. The backend records the item in SQLite and serves its saved image.
+7. React displays the item from the backend, including after a page reload.
 
 The initial health check is:
 
@@ -190,11 +191,19 @@ The initial upload endpoint is:
 POST /wardrobe/upload
 ```
 
+The wardrobe gallery loads saved items from:
+
+```text
+GET /wardrobe
+```
+
+Uploaded images remain in `backend/uploads/`; their metadata is stored in the ignored local `closetai.db` file. The database is created or extended automatically when items are uploaded or listed.
+
 ## Planned API endpoints
 
 ```text
-POST   /wardrobe/upload
-GET    /wardrobe/items
+POST   /wardrobe/upload        (implemented)
+GET    /wardrobe               (implemented)
 GET    /wardrobe/items/{item_id}
 PUT    /wardrobe/items/{item_id}
 DELETE /wardrobe/items/{item_id}
