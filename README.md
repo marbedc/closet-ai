@@ -90,7 +90,7 @@ From the project root, create and activate a Python virtual environment:
 cd backend
 py -m venv .venv
 .venv\Scripts\Activate.ps1
-pip install "fastapi[standard]" python-multipart python-dotenv google-genai langgraph
+pip install "fastapi[standard]" python-multipart python-dotenv google-genai langgraph pytest
 ```
 
 ### macOS or Linux
@@ -99,7 +99,7 @@ pip install "fastapi[standard]" python-multipart python-dotenv google-genai lang
 cd backend
 python3 -m venv .venv
 source .venv/bin/activate
-pip install "fastapi[standard]" python-multipart python-dotenv google-genai langgraph
+pip install "fastapi[standard]" python-multipart python-dotenv google-genai langgraph pytest
 ```
 
 Start the backend development server:
@@ -142,12 +142,22 @@ Create a local `.env` file based on `.env.example`:
 
 ```text
 GEMINI_API_KEY=your_api_key_here
-GEMINI_MODEL=your_selected_model
+GEMINI_MODEL=gemini-2.5-flash
 ```
 
 Never commit `.env`, API keys, private clothing photos, or other sensitive information to GitHub.
 
 The Gemini API key must be used by the backend only. It should not be placed in React code or exposed in the browser.
+
+## Run backend tests
+
+With the backend virtual environment activated, run the tests from the `backend` directory:
+
+```bash
+python -m pytest tests/
+```
+
+The LangGraph test uses a fake stylist node and does not call the Gemini API.
 
 ## Week 1 acceptance test
 
