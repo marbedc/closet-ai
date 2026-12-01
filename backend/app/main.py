@@ -4,9 +4,10 @@ from uuid import uuid4
 
 from fastapi import FastAPI, File, Form, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 
 from app import database
+from app.schemas import ClothingItemResponse, ClothingItemUpdate
 
 app = FastAPI(title="ClosetAI API")
 
@@ -35,7 +36,7 @@ def health_check():
     return {"status": "ok"}
 
 
-@app.get("/wardrobe")
+@app.get("/wardrobe", response_model=list[ClothingItemResponse])
 def get_wardrobe_items():
     try:
         return database.list_wardrobe_items(DATABASE_PATH)
@@ -55,7 +56,97 @@ def get_uploaded_image(filename: str):
     return FileResponse(image_path)
 
 
-@app.post("/wardrobe/upload", status_code=201)
+def _resolve_uploaded_image(image_path: str) -> Path:
+    resolved_path = Path(image_path).resolve()
+    if resolved_path.parent != UPLOAD_DIR.resolve():
+        raise ValueError("The stored image is outside the uploads directory.")
+    return resolved_path
+
+
+@app.put("/wardrobe/items/{item_id}", response_model=ClothingItemResponse)
+def update_wardrobe_item(item_id: str, updates: ClothingItemUpdate):
+    try:
+        item = database.update_wardrobe_item(
+            item_id,
+            updates.model_dump(),
+            DATABASE_PATH,
+        )
+    except sqlite3.Error:
+        return JSONResponse(
+            status_code=500,
+            content={"message": "Could not update the wardrobe item."},
+        )
+
+    if item is None:
+        return JSONResponse(
+            status_code=404,
+            content={"message": "Wardrobe item not found."},
+        )
+    return item
+
+
+@app.delete("/wardrobe/items/{item_id}", status_code=204, response_class=Response)
+def delete_wardrobe_item(item_id: str):
+    try:
+        stored_image_path = database.get_wardrobe_image_path(item_id, DATABASE_PATH)
+    except sqlite3.Error:
+        return JSONResponse(
+            status_code=500,
+            content={"message": "Could not load the wardrobe item for deletion."},
+        )
+    if stored_image_path is None:
+        return JSONResponse(
+            status_code=404,
+            content={"message": "Wardrobe item not found."},
+        )
+
+    try:
+        image_path = _resolve_uploaded_image(stored_image_path)
+    except OSError:
+        return JSONResponse(
+            status_code=500,
+            content={"message": "Could not resolve the stored wardrobe image path."},
+        )
+    except ValueError:
+        return JSONResponse(
+            status_code=500,
+            content={"message": "The stored image path is outside the uploads directory."},
+        )
+
+    try:
+        if image_path.is_file():
+            image_path.unlink()
+    except OSError:
+        return JSONResponse(
+            status_code=500,
+            content={"message": "Could not delete the wardrobe image; the item was not removed."},
+        )
+
+    try:
+        deleted = database.delete_wardrobe_item(item_id, DATABASE_PATH)
+    except sqlite3.Error:
+        return JSONResponse(
+            status_code=500,
+            content={
+                "message": (
+                    "The image was deleted, but the wardrobe item could not be "
+                    "removed from the database."
+                )
+            },
+        )
+    if not deleted:
+        return JSONResponse(
+            status_code=404,
+            content={"message": "Wardrobe item not found."},
+        )
+    return Response(status_code=204)
+
+
+@app.post(
+    "/wardrobe/upload",
+    status_code=201,
+    response_model=ClothingItemResponse,
+)
 async def upload_clothing_image(
     file: UploadFile | None = File(None),
     category: str | None = Form(None),

@@ -41,3 +41,33 @@ export async function uploadClothingImage(file, metadata = {}) {
 
   return result;
 }
+
+export async function updateClothingItem(itemId, labels) {
+  const response = await fetch(
+    `${API_URL}/wardrobe/items/${encodeURIComponent(itemId)}`,
+    {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(labels),
+    },
+  );
+  const result = await response.json();
+
+  if (!response.ok) {
+    throw new Error(result.message || `Could not update item (${response.status}).`);
+  }
+
+  return result;
+}
+
+export async function deleteClothingItem(itemId) {
+  const response = await fetch(
+    `${API_URL}/wardrobe/items/${encodeURIComponent(itemId)}`,
+    { method: "DELETE" },
+  );
+
+  if (!response.ok) {
+    const result = await response.json();
+    throw new Error(result.message || `Could not delete item (${response.status}).`);
+  }
+}

@@ -199,14 +199,14 @@ GET /wardrobe
 
 Uploaded images remain in `backend/uploads/`; their metadata is stored in the ignored local `closetai.db` file. The database is created or extended automatically when items are uploaded or listed.
 
-## Planned API endpoints
+## API endpoints
 
 ```text
 POST   /wardrobe/upload        (implemented)
 GET    /wardrobe               (implemented)
 GET    /wardrobe/items/{item_id}
-PUT    /wardrobe/items/{item_id}
-DELETE /wardrobe/items/{item_id}
+PUT    /wardrobe/items/{item_id} (implemented)
+DELETE /wardrobe/items/{item_id} (implemented)
 
 POST   /recommendations/outfits
 POST   /recommendations/shopping

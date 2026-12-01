@@ -75,6 +75,7 @@ CREATE TABLE IF NOT EXISTS occasions (
 
 CREATE TABLE IF NOT EXISTS clothing_items (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
+    public_id TEXT UNIQUE,
     user_id INTEGER NOT NULL,
 
     name TEXT NOT NULL,
@@ -82,6 +83,8 @@ CREATE TABLE IF NOT EXISTS clothing_items (
 
     image_path TEXT NOT NULL,
     image_url TEXT,
+    content_type TEXT,
+    file_size INTEGER,
 
     category_id INTEGER,
     color_id INTEGER,

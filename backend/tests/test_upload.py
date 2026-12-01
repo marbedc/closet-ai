@@ -1,7 +1,9 @@
+import sqlite3
+
 from fastapi.testclient import TestClient
 import pytest
 
-from app import main
+from app import database, main
 
 
 client = TestClient(main.app)
@@ -123,3 +125,203 @@ def test_wardrobe_items_and_images_persist_after_upload(isolated_storage):
     assert image_response.status_code == 200
     assert image_response.content == b"persistent image"
     assert image_response.headers["content-type"] == "image/png"
+
+    with database._connect(main.DATABASE_PATH) as connection:
+        row = connection.execute(
+            """
+            SELECT item.public_id, item.name, item.content_type, item.file_size,
+                   category.name AS category, color.name AS color
+            FROM clothing_items AS item
+            LEFT JOIN categories AS category ON category.id = item.category_id
+            LEFT JOIN colors AS color ON color.id = item.color_id
+            """
+        ).fetchone()
+        assert row["public_id"] == upload_response.json()["id"]
+        assert row["name"] == "shirt.png"
+        assert row["content_type"] == "image/png"
+        assert row["file_size"] == len(b"persistent image")
+        assert row["category"] == "Tops"
+        assert row["color"] == "blue"
+
+
+def test_legacy_uploads_migrate_without_being_deleted(tmp_path, monkeypatch):
+    database_path = tmp_path / "closetai.db"
+    monkeypatch.setattr(main, "DATABASE_PATH", database_path)
+    with sqlite3.connect(database_path) as connection:
+        legacy_schema = (
+            database.SCHEMA_PATH.read_text(encoding="utf-8")
+            .replace("    public_id TEXT UNIQUE,\n", "")
+            .replace("    content_type TEXT,\n    file_size INTEGER,\n", "")
+        )
+        connection.executescript(legacy_schema)
+        connection.execute(
+            """
+            CREATE TABLE wardrobe_uploads (
+                id TEXT PRIMARY KEY,
+                filename TEXT NOT NULL,
+                image_path TEXT NOT NULL,
+                image_url TEXT NOT NULL,
+                category TEXT,
+                color TEXT,
+                pattern TEXT,
+                occasion TEXT,
+                content_type TEXT NOT NULL,
+                size INTEGER NOT NULL,
+                message TEXT NOT NULL,
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )
+            """
+        )
+        connection.execute(
+            """
+            INSERT INTO wardrobe_uploads (
+                id, filename, image_path, image_url, category, color, pattern,
+                occasion, content_type, size, message
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                "legacy-item-id",
+                "legacy.png",
+                str(tmp_path / "legacy.png"),
+                "/uploads/legacy-item-id.png",
+                "Dresses",
+                "beige",
+                "Floral",
+                "Everyday",
+                "image/png",
+                123,
+                "Upload successful.",
+            ),
+        )
+
+    items = database.list_wardrobe_items(database_path)
+
+    assert len(items) == 1
+    assert items[0]["id"] == "legacy-item-id"
+    assert items[0]["filename"] == "legacy.png"
+    assert items[0]["category"] == "Dresses"
+    assert items[0]["color"] == "beige"
+    assert items[0]["pattern"] == "floral"
+    assert items[0]["occasion"] == "Everyday"
+    assert items[0]["content_type"] == "image/png"
+    assert items[0]["size"] == 123
+    assert database.list_wardrobe_items(database_path) == items
+    with sqlite3.connect(database_path) as connection:
+        assert connection.execute(
+            "SELECT COUNT(*) FROM wardrobe_uploads"
+        ).fetchone()[0] == 1
+        assert connection.execute(
+            "SELECT COUNT(*) FROM clothing_items"
+        ).fetchone()[0] == 1
+
+
+def test_update_wardrobe_item_changes_labels(isolated_storage):
+    upload_response = client.post(
+        "/wardrobe/upload",
+        files={"file": ("shirt.png", b"image", "image/png")},
+        data={"category": "Tops", "color": "blue", "pattern": "Solid"},
+    )
+    item_id = upload_response.json()["id"]
+
+    response = client.put(
+        f"/wardrobe/items/{item_id}",
+        json={
+            "category": "Shoes",
+            "color": "black",
+            "pattern": "Striped",
+            "occasion": "Work",
+        },
+    )
+
+    assert response.status_code == 200
+    result = response.json()
+    assert result["id"] == item_id
+    assert result["category"] == "shoes"
+    assert result["color"] == "black"
+    assert result["pattern"] == "striped"
+    assert result["occasion"] == "Work"
+    assert client.get("/wardrobe").json() == [result]
+
+    cleared_response = client.put(
+        f"/wardrobe/items/{item_id}",
+        json={
+            "category": None,
+            "color": None,
+            "pattern": None,
+            "occasion": None,
+        },
+    )
+    assert cleared_response.status_code == 200
+    assert cleared_response.json()["category"] is None
+    assert cleared_response.json()["color"] is None
+    assert cleared_response.json()["pattern"] is None
+    assert cleared_response.json()["occasion"] is None
+
+    with database._connect(main.DATABASE_PATH) as connection:
+        row = connection.execute(
+            "SELECT metadata_source FROM clothing_items WHERE public_id = ?",
+            (item_id,),
+        ).fetchone()
+        assert row["metadata_source"] == "user_corrected"
+
+
+def test_update_missing_wardrobe_item_returns_404(isolated_storage):
+    response = client.put(
+        "/wardrobe/items/missing-item",
+        json={
+            "category": None,
+            "color": None,
+            "pattern": None,
+            "occasion": None,
+        },
+    )
+
+    assert response.status_code == 404
+
+
+def test_update_requires_all_label_fields(isolated_storage):
+    response = client.put(
+        "/wardrobe/items/some-item",
+        json={"category": "Tops"},
+    )
+
+    assert response.status_code == 422
+
+
+def test_delete_wardrobe_item_removes_record_and_image(isolated_storage):
+    upload_response = client.post(
+        "/wardrobe/upload",
+        files={"file": ("shirt.png", b"image", "image/png")},
+    )
+    item = upload_response.json()
+    image_path = isolated_storage / f"{item['id']}.png"
+    assert image_path.is_file()
+
+    response = client.delete(f"/wardrobe/items/{item['id']}")
+
+    assert response.status_code == 204
+    assert not image_path.exists()
+    assert client.get("/wardrobe").json() == []
+    assert client.get(item["image_url"]).status_code == 404
+    assert client.delete(f"/wardrobe/items/{item['id']}").status_code == 404
+
+
+def test_delete_rejects_image_path_outside_upload_directory(isolated_storage, tmp_path):
+    upload_response = client.post(
+        "/wardrobe/upload",
+        files={"file": ("shirt.png", b"image", "image/png")},
+    )
+    item_id = upload_response.json()["id"]
+    external_image = tmp_path / "outside.png"
+    external_image.write_bytes(b"keep")
+    with database._connect(main.DATABASE_PATH) as connection:
+        connection.execute(
+            "UPDATE clothing_items SET image_path = ? WHERE public_id = ?",
+            (str(external_image), item_id),
+        )
+
+    response = client.delete(f"/wardrobe/items/{item_id}")
+
+    assert response.status_code == 500
+    assert external_image.read_bytes() == b"keep"
+    assert len(client.get("/wardrobe").json()) == 1

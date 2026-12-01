@@ -6,7 +6,7 @@ Base URL during local development:
 http://127.0.0.1:8000
 ```
 
-The API currently supports checking that the backend is running, uploading clothing with its metadata, and listing saved wardrobe items.
+The API supports checking that the backend is running, uploading clothing, listing saved wardrobe items, editing item labels, and deleting wardrobe items.
 
 ## 1. Health check
 
@@ -80,7 +80,7 @@ curl -X POST "http://127.0.0.1:8000/wardrobe/upload" \
 | `413` | The uploaded image exceeds 10 MB. |
 | `500` | The server could not save the image or its wardrobe record. Error responses include `content_type`, `size`, and a `message`. |
 
-Uploads created before wardrobe persistence was added are not automatically indexed; their metadata was not saved. Re-upload those items to add them to the persistent wardrobe.
+Rows in the legacy `wardrobe_uploads` table are migrated into the canonical clothing-items table automatically, while the original records are retained. Older image files without a matching database row cannot be indexed automatically; re-upload those images to add them to the wardrobe.
 
 ## 3. List saved wardrobe items
 
@@ -88,7 +88,7 @@ Uploads created before wardrobe persistence was added are not automatically inde
 GET /wardrobe
 ```
 
-Returns uploaded wardrobe items in newest-first order. Item metadata is stored in the local SQLite database, and each `image_url` can be used to retrieve its saved image.
+Returns active wardrobe items in newest-first order. Item metadata is stored in the local SQLite database, and each `image_url` can be used to retrieve its saved image.
 
 ### Response `200 OK`
 
@@ -119,6 +119,53 @@ GET /uploads/{filename}
 ```
 
 Returns the saved image file, or `404` if the image does not exist.
+
+## 5. Update wardrobe item labels
+
+```http
+PUT /wardrobe/items/{item_id}
+Content-Type: application/json
+```
+
+Updates the item's category, color, pattern, and best-for occasion. All four fields are required; send `null` or an empty string to clear a label.
+
+### Example request
+
+```json
+{
+  "category": "Tops",
+  "color": "blue",
+  "pattern": "Striped",
+  "occasion": "Work"
+}
+```
+
+### Response `200 OK`
+
+Returns the updated wardrobe item using the same response shape as `GET /wardrobe`.
+
+| Status | Meaning |
+|---:|---|
+| `404` | No active wardrobe item with that ID exists. |
+| `422` | The request is missing a required label field, contains an unexpected field, or has an invalid value type. |
+| `500` | The item could not be updated. |
+
+## 6. Delete a wardrobe item
+
+```http
+DELETE /wardrobe/items/{item_id}
+```
+
+Permanently removes the wardrobe item, its uploaded image, and its links to saved outfits and recommendations.
+
+### Response `204 No Content`
+
+The item was deleted successfully. There is no response body.
+
+| Status | Meaning |
+|---:|---|
+| `404` | No active wardrobe item with that ID exists. |
+| `500` | The item or image could not be deleted. The response message describes partial cleanup failures. |
 
 ## Frontend integration
 
