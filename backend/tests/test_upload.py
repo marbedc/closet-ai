@@ -4,6 +4,9 @@ from fastapi.testclient import TestClient
 import pytest
 
 from app import database, main
+from app.image_analysis import GeminiConfigurationError
+from app.image_staging import StagedImageStore
+from app.schemas import GeminiImageLabels
 
 
 client = TestClient(main.app)
@@ -15,6 +18,14 @@ def isolated_storage(tmp_path, monkeypatch):
     upload_dir.mkdir()
     monkeypatch.setattr(main, "UPLOAD_DIR", upload_dir)
     monkeypatch.setattr(main, "DATABASE_PATH", tmp_path / "closetai.db")
+    monkeypatch.setattr(
+        main,
+        "pending_images",
+        StagedImageStore(
+            ttl_seconds=main.ANALYSIS_TTL_SECONDS,
+            max_items=main.MAX_PENDING_ANALYSES,
+        ),
+    )
     return upload_dir
 
 
@@ -88,6 +99,209 @@ def test_upload_rejects_images_over_size_limit(isolated_storage):
     assert list(isolated_storage.iterdir()) == []
 
 
+def test_analysis_waits_for_confirmation_and_saves_corrected_labels(
+    isolated_storage,
+    monkeypatch,
+):
+    suggestions = GeminiImageLabels(
+        category="Tops",
+        color="blue",
+        pattern="Striped",
+        occasion="Work",
+    )
+    monkeypatch.setattr(
+        main,
+        "analyze_clothing_image",
+        lambda _image, _content_type: suggestions,
+    )
+
+    analysis_response = client.post(
+        "/wardrobe/analyze",
+        files={"file": ("shirt.png", b"sample image", "image/png")},
+    )
+
+    assert analysis_response.status_code == 200
+    analysis = analysis_response.json()
+    assert analysis["suggested_labels"] == suggestions.model_dump()
+    assert analysis["expires_in_seconds"] == main.ANALYSIS_TTL_SECONDS
+    assert client.get("/wardrobe").json() == []
+    assert list(isolated_storage.iterdir()) == []
+
+    confirmation_response = client.post(
+        "/wardrobe/confirm",
+        json={
+            "analysis_id": analysis["analysis_id"],
+            "category": "Tops",
+            "color": "navy",
+            "pattern": "Striped",
+            "occasion": "Work",
+        },
+    )
+
+    assert confirmation_response.status_code == 201
+    item = confirmation_response.json()
+    assert item["color"] == "navy"
+    assert (isolated_storage / f"{item['id']}.png").read_bytes() == b"sample image"
+    with database._connect(main.DATABASE_PATH) as connection:
+        row = connection.execute(
+            """
+            SELECT ai_category, ai_color, ai_pattern, ai_occasion, metadata_source
+            FROM clothing_items WHERE public_id = ?
+            """,
+            (item["id"],),
+        ).fetchone()
+        assert row["ai_category"] == "Tops"
+        assert row["ai_color"] == "blue"
+        assert row["ai_pattern"] == "Striped"
+        assert row["ai_occasion"] == "Work"
+        assert row["metadata_source"] == "user_corrected"
+
+    repeated_confirmation = client.post(
+        "/wardrobe/confirm",
+        json={
+            "analysis_id": analysis["analysis_id"],
+            "category": "Tops",
+            "color": "navy",
+            "pattern": "Striped",
+            "occasion": "Work",
+        },
+    )
+    assert repeated_confirmation.status_code == 404
+
+
+def test_analysis_configuration_failure_does_not_stage_or_save_image(
+    isolated_storage,
+    monkeypatch,
+):
+    def fail_analysis(_image, _content_type):
+        raise GeminiConfigurationError("Gemini is not configured.")
+
+    monkeypatch.setattr(main, "analyze_clothing_image", fail_analysis)
+    response = client.post(
+        "/wardrobe/analyze",
+        files={"file": ("shirt.png", b"sample image", "image/png")},
+    )
+
+    assert response.status_code == 503
+    assert "continue manually" in response.json()["message"]
+    assert client.get("/wardrobe").json() == []
+    assert list(isolated_storage.iterdir()) == []
+
+
+def test_confirming_unchanged_suggestions_marks_metadata_as_ai(
+    isolated_storage,
+    monkeypatch,
+):
+    suggestions = GeminiImageLabels(
+        category="Tops",
+        color="blue",
+        pattern="Solid",
+        occasion="Everyday",
+    )
+    monkeypatch.setattr(
+        main,
+        "analyze_clothing_image",
+        lambda _image, _content_type: suggestions,
+    )
+    analysis_response = client.post(
+        "/wardrobe/analyze",
+        files={"file": ("shirt.png", b"sample image", "image/png")},
+    )
+    analysis_id = analysis_response.json()["analysis_id"]
+
+    response = client.post(
+        "/wardrobe/confirm",
+        json={
+            "analysis_id": analysis_id,
+            **suggestions.model_dump(),
+        },
+    )
+
+    assert response.status_code == 201
+    with database._connect(main.DATABASE_PATH) as connection:
+        row = connection.execute(
+            "SELECT metadata_source FROM clothing_items WHERE public_id = ?",
+            (response.json()["id"],),
+        ).fetchone()
+        assert row["metadata_source"] == "ai"
+
+
+def test_discarding_analysis_prevents_later_confirmation(
+    isolated_storage,
+    monkeypatch,
+):
+    monkeypatch.setattr(
+        main,
+        "analyze_clothing_image",
+        lambda _image, _content_type: GeminiImageLabels(
+            category="Tops",
+            color="blue",
+            pattern="Solid",
+            occasion="Everyday",
+        ),
+    )
+    analysis_response = client.post(
+        "/wardrobe/analyze",
+        files={"file": ("shirt.png", b"sample image", "image/png")},
+    )
+    analysis_id = analysis_response.json()["analysis_id"]
+
+    discard_response = client.delete(f"/wardrobe/analysis/{analysis_id}")
+    confirm_response = client.post(
+        "/wardrobe/confirm",
+        json={
+            "analysis_id": analysis_id,
+            "category": "Tops",
+            "color": "blue",
+            "pattern": "Solid",
+            "occasion": "Everyday",
+        },
+    )
+
+    assert discard_response.status_code == 204
+    assert confirm_response.status_code == 404
+    assert client.get("/wardrobe").json() == []
+    assert list(isolated_storage.iterdir()) == []
+
+
+def test_expired_analysis_cannot_be_confirmed(isolated_storage, monkeypatch):
+    monkeypatch.setattr(
+        main,
+        "pending_images",
+        StagedImageStore(ttl_seconds=0, max_items=5),
+    )
+    monkeypatch.setattr(
+        main,
+        "analyze_clothing_image",
+        lambda _image, _content_type: GeminiImageLabels(
+            category=None,
+            color=None,
+            pattern=None,
+            occasion=None,
+        ),
+    )
+    analysis_response = client.post(
+        "/wardrobe/analyze",
+        files={"file": ("shirt.png", b"sample image", "image/png")},
+    )
+    analysis_id = analysis_response.json()["analysis_id"]
+
+    response = client.post(
+        "/wardrobe/confirm",
+        json={
+            "analysis_id": analysis_id,
+            "category": None,
+            "color": None,
+            "pattern": None,
+            "occasion": None,
+        },
+    )
+
+    assert response.status_code == 404
+    assert client.get("/wardrobe").json() == []
+    assert list(isolated_storage.iterdir()) == []
+
+
 def test_upload_returns_message_when_image_cannot_be_saved(tmp_path, monkeypatch):
     upload_dir = tmp_path / "uploads"
     upload_dir.write_text("not a directory")
@@ -152,6 +366,7 @@ def test_legacy_uploads_migrate_without_being_deleted(tmp_path, monkeypatch):
             database.SCHEMA_PATH.read_text(encoding="utf-8")
             .replace("    public_id TEXT UNIQUE,\n", "")
             .replace("    content_type TEXT,\n    file_size INTEGER,\n", "")
+            .replace("    ai_occasion TEXT,\n", "")
         )
         connection.executescript(legacy_schema)
         connection.execute(
@@ -207,6 +422,9 @@ def test_legacy_uploads_migrate_without_being_deleted(tmp_path, monkeypatch):
     assert items[0]["size"] == 123
     assert database.list_wardrobe_items(database_path) == items
     with sqlite3.connect(database_path) as connection:
+        assert "ai_occasion" in {
+            row[1] for row in connection.execute("PRAGMA table_info(clothing_items)")
+        }
         assert connection.execute(
             "SELECT COUNT(*) FROM wardrobe_uploads"
         ).fetchone()[0] == 1

@@ -6,7 +6,7 @@ Base URL during local development:
 http://127.0.0.1:8000
 ```
 
-The API supports checking that the backend is running, uploading clothing, listing saved wardrobe items, editing item labels, and deleting wardrobe items.
+The API supports checking that the backend is running, analyzing clothing images with Gemini, confirming labels, manually uploading as a fallback, listing saved wardrobe items, editing item labels, and deleting wardrobe items.
 
 ## 1. Health check
 
@@ -24,14 +24,95 @@ Use this endpoint to verify that the FastAPI server is running.
 }
 ```
 
-## 2. Upload a clothing item
+## 2. Analyze a clothing image
+
+```http
+POST /wardrobe/analyze
+Content-Type: multipart/form-data
+```
+
+The file field must be named `file`. JPG, PNG, and WebP images up to 10 MB are accepted. When Gemini is configured, the backend analyzes the image and returns suggested category, color, pattern, and best-for occasion labels. The image and suggestions are held temporarily in backend memory; this request does not write an image file or create a wardrobe database row.
+
+Staged analyses expire after 10 minutes and are limited to five per backend process. A server restart clears any pending analyses. The API key remains on the backend in `GEMINI_API_KEY`; the frontend never receives it.
+
+### Response `200 OK`
+
+```json
+{
+  "analysis_id": "temporary-analysis-id",
+  "suggested_labels": {
+    "category": "Tops",
+    "color": "blue",
+    "pattern": "Striped",
+    "occasion": "Everyday"
+  },
+  "expires_in_seconds": 600
+}
+```
+
+### Possible errors
+
+| Status | Meaning |
+|---:|---|
+| `400` | A file is missing or empty, or the uploaded file is not a supported image type. |
+| `413` | The uploaded image exceeds 10 MB. |
+| `429` | The temporary analysis store is full. Finish or discard a pending analysis, or try again later. |
+| `502` | Gemini failed or returned labels that did not match the expected schema. |
+| `503` | Gemini is not configured. Use the manual upload endpoint instead. |
+
+## 3. Confirm suggested labels and save
+
+```http
+POST /wardrobe/confirm
+Content-Type: application/json
+```
+
+Review or correct the suggested labels, then submit all four label fields with the `analysis_id`. Only this request saves the staged image and final labels. The original AI suggestions are retained separately in the clothing-item record.
+
+### Example request
+
+```json
+{
+  "analysis_id": "temporary-analysis-id",
+  "category": "Tops",
+  "color": "navy",
+  "pattern": "Striped",
+  "occasion": "Work"
+}
+```
+
+### Response `201 Created`
+
+Returns the saved wardrobe item using the response shape shown for manual upload.
+
+| Status | Meaning |
+|---:|---|
+| `404` | The analysis does not exist, expired, or was already confirmed. Analyze the image again. |
+| `422` | A required label field is missing or has an invalid value type. |
+| `500` | The image or wardrobe record could not be saved. |
+
+## 4. Discard a pending analysis
+
+```http
+DELETE /wardrobe/analysis/{analysis_id}
+```
+
+Removes the staged image and suggestions without saving them.
+
+### Response `204 No Content`
+
+| Status | Meaning |
+|---:|---|
+| `404` | The analysis does not exist or has already expired. |
+
+## 5. Manually upload a clothing item
 
 ```http
 POST /wardrobe/upload
 Content-Type: multipart/form-data
 ```
 
-Uploads one clothing image and saves it in the backend's uploads directory. The file field must be named `file`. JPG, PNG, and WebP images up to 10 MB are accepted.
+Uploads one clothing image and saves it in the backend's uploads directory using the labels provided by the caller. This endpoint remains available when the user prefers manual labels or Gemini is unavailable. The file field must be named `file`. JPG, PNG, and WebP images up to 10 MB are accepted.
 
 ### Form fields
 
@@ -82,7 +163,7 @@ curl -X POST "http://127.0.0.1:8000/wardrobe/upload" \
 
 Rows in the legacy `wardrobe_uploads` table are migrated into the canonical clothing-items table automatically, while the original records are retained. Older image files without a matching database row cannot be indexed automatically; re-upload those images to add them to the wardrobe.
 
-## 3. List saved wardrobe items
+## 6. List saved wardrobe items
 
 ```http
 GET /wardrobe
@@ -112,7 +193,7 @@ Returns active wardrobe items in newest-first order. Item metadata is stored in 
 
 An empty wardrobe returns `[]`.
 
-## 4. Retrieve an uploaded image
+## 7. Retrieve an uploaded image
 
 ```http
 GET /uploads/{filename}
@@ -120,7 +201,7 @@ GET /uploads/{filename}
 
 Returns the saved image file, or `404` if the image does not exist.
 
-## 5. Update wardrobe item labels
+## 8. Update wardrobe item labels
 
 ```http
 PUT /wardrobe/items/{item_id}
@@ -150,7 +231,7 @@ Returns the updated wardrobe item using the same response shape as `GET /wardrob
 | `422` | The request is missing a required label field, contains an unexpected field, or has an invalid value type. |
 | `500` | The item could not be updated. |
 
-## 6. Delete a wardrobe item
+## 9. Delete a wardrobe item
 
 ```http
 DELETE /wardrobe/items/{item_id}

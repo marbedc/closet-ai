@@ -24,6 +24,50 @@ export function getImageUrl(imagePath) {
   return new URL(imagePath, API_URL).toString();
 }
 
+export async function analyzeClothingImage(file) {
+  const formData = new FormData();
+  formData.append("file", file);
+
+  const response = await fetch(`${API_URL}/wardrobe/analyze`, {
+    method: "POST",
+    body: formData,
+  });
+  const result = await response.json();
+
+  if (!response.ok) {
+    throw new Error(result.message || `Image analysis failed (${response.status}).`);
+  }
+
+  return result;
+}
+
+export async function confirmClothingImage(analysisId, labels) {
+  const response = await fetch(`${API_URL}/wardrobe/confirm`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ analysis_id: analysisId, ...labels }),
+  });
+  const result = await response.json();
+
+  if (!response.ok) {
+    throw new Error(result.message || `Could not save item (${response.status}).`);
+  }
+
+  return result;
+}
+
+export async function discardClothingAnalysis(analysisId) {
+  const response = await fetch(
+    `${API_URL}/wardrobe/analysis/${encodeURIComponent(analysisId)}`,
+    { method: "DELETE" },
+  );
+
+  if (!response.ok) {
+    const result = await response.json();
+    throw new Error(result.message || `Could not discard analysis (${response.status}).`);
+  }
+}
+
 export async function uploadClothingImage(file, metadata = {}) {
   const formData = new FormData();
   formData.append("file", file);

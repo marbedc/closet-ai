@@ -109,6 +109,7 @@ CREATE TABLE IF NOT EXISTS clothing_items (
     ai_category TEXT,
     ai_color TEXT,
     ai_pattern TEXT,
+    ai_occasion TEXT,
     ai_formality_level INTEGER CHECK (
         ai_formality_level IS NULL OR
         ai_formality_level BETWEEN 1 AND 5

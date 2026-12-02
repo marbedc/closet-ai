@@ -9,7 +9,7 @@ The project is being developed as a three-person capstone for CSC 603/803 Genera
 The prototype will:
 
 - Create a digital wardrobe from uploaded clothing photos.
-- Detect clothing attributes such as category, color, pattern, and formality.
+- Suggest clothing labels such as category, color, pattern, and best-for occasion.
 - Allow users to correct labels before saving an item.
 - Generate two or three outfit options for casual, class, interview, and party occasions.
 - Use only valid wardrobe item IDs when recommending owned clothing.
@@ -71,7 +71,7 @@ Install the following before setting up the project:
 - Git
 - Python 3.11 or a compatible current Python version
 - Node.js and npm
-- A Gemini API key
+- A Gemini API key for image analysis (manual uploads are available without one)
 
 ## Clone the repository
 
@@ -142,7 +142,7 @@ Create a local `.env` file based on `.env.example`:
 
 ```text
 GEMINI_API_KEY=your_api_key_here
-GEMINI_MODEL=gemini-2.5-flash
+GEMINI_MODEL=gemini-3.5-flash-lite
 ```
 
 Never commit `.env`, API keys, private clothing photos, or other sensitive information to GitHub.
@@ -164,12 +164,11 @@ The LangGraph test uses a fake stylist node and does not call the Gemini API.
 The first milestone is complete when the following workflow works:
 
 1. The user selects one clothing image.
-2. React sends the image to the FastAPI backend.
-3. The backend assigns the image a unique item ID.
-4. The backend saves the image separately from the database.
-5. The backend returns the submitted clothing metadata, content type, image size, and upload message.
-6. The backend records the item in SQLite and serves its saved image.
-7. React displays the item from the backend, including after a page reload.
+2. React sends the image to the backend for Gemini analysis.
+3. The backend returns suggested category, color, pattern, and best-for labels without saving the image or creating a database row.
+4. The user reviews and edits the suggestions, then confirms them.
+5. The backend saves the image separately from the database and records both the final labels and original suggestions in SQLite.
+6. React displays the saved item and image, including after a page reload.
 
 The initial health check is:
 
@@ -185,7 +184,19 @@ Expected response:
 }
 ```
 
-The initial upload endpoint is:
+The frontend first sends an image for analysis:
+
+```text
+POST /wardrobe/analyze
+```
+
+After reviewing or correcting Gemini's suggestions, the user confirms the item:
+
+```text
+POST /wardrobe/confirm
+```
+
+The image is not saved until confirmation. Users can choose manual labels instead, or use the manual upload endpoint if Gemini is unavailable:
 
 ```text
 POST /wardrobe/upload
@@ -202,7 +213,10 @@ Uploaded images remain in `backend/uploads/`; their metadata is stored in the ig
 ## API endpoints
 
 ```text
-POST   /wardrobe/upload        (implemented)
+POST   /wardrobe/analyze       (implemented)
+POST   /wardrobe/confirm       (implemented)
+DELETE /wardrobe/analysis/{analysis_id} (implemented)
+POST   /wardrobe/upload        (manual fallback, implemented)
 GET    /wardrobe               (implemented)
 GET    /wardrobe/items/{item_id}
 PUT    /wardrobe/items/{item_id} (implemented)

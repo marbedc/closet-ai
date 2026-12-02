@@ -70,6 +70,8 @@ def _ensure_upload_columns(connection: sqlite3.Connection) -> None:
         connection.execute("ALTER TABLE clothing_items ADD COLUMN content_type TEXT")
     if "file_size" not in columns:
         connection.execute("ALTER TABLE clothing_items ADD COLUMN file_size INTEGER")
+    if "ai_occasion" not in columns:
+        connection.execute("ALTER TABLE clothing_items ADD COLUMN ai_occasion TEXT")
     connection.execute(
         """
         CREATE UNIQUE INDEX IF NOT EXISTS idx_clothing_public_id
@@ -193,7 +195,28 @@ def _migrate_legacy_uploads(connection: sqlite3.Connection) -> None:
         _add_occasion(connection, int(cursor.lastrowid), item["occasion"])
 
 
-def save_wardrobe_item(item: dict[str, Any], database_path: Path) -> None:
+def save_wardrobe_item(
+    item: dict[str, Any],
+    database_path: Path,
+    ai_labels: dict[str, str | None] | None = None,
+) -> None:
+    metadata_source = "manual"
+    stored_ai_labels: dict[str, str | None] = {
+        "category": None,
+        "color": None,
+        "pattern": None,
+        "occasion": None,
+    }
+    if ai_labels is not None:
+        stored_ai_labels = ai_labels
+        metadata_source = "ai"
+        for field in stored_ai_labels:
+            final_label = (item[field] or "").strip().casefold()
+            suggested_label = (stored_ai_labels[field] or "").strip().casefold()
+            if final_label != suggested_label:
+                metadata_source = "user_corrected"
+                break
+
     with closing(_connect(database_path)) as connection:
         with connection:
             category_id = _lookup_id(connection, "categories", item["category"])
@@ -204,8 +227,9 @@ def save_wardrobe_item(item: dict[str, Any], database_path: Path) -> None:
                 """
                 INSERT INTO clothing_items (
                     public_id, user_id, name, image_path, image_url, category_id,
-                    color_id, pattern_id, content_type, file_size, metadata_source
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'manual')
+                    color_id, pattern_id, content_type, file_size, ai_category,
+                    ai_color, ai_pattern, ai_occasion, metadata_source
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     item["id"],
@@ -218,6 +242,11 @@ def save_wardrobe_item(item: dict[str, Any], database_path: Path) -> None:
                     pattern_id,
                     item["content_type"],
                     item["size"],
+                    stored_ai_labels["category"],
+                    stored_ai_labels["color"],
+                    stored_ai_labels["pattern"],
+                    stored_ai_labels["occasion"],
+                    metadata_source,
                 ),
             )
             _add_occasion(connection, int(cursor.lastrowid), item["occasion"])
