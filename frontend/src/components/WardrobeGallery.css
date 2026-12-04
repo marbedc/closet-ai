@@ -128,3 +128,50 @@
 .delete-confirmation p {
   overflow-wrap: anywhere;
 }
+
+/* Make the wardrobe gallery vertically scrollable */
+.wardrobe-card .item-grid {
+  max-height: 650px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding-right: 8px;
+  align-content: start;
+}
+
+/* Wardrobe scrollbar styling */
+.wardrobe-card .item-grid::-webkit-scrollbar {
+  width: 6px;
+}
+
+.wardrobe-card .item-grid::-webkit-scrollbar-track {
+  background: #f5eee8;
+  border-radius: 10px;
+}
+
+.wardrobe-card .item-grid::-webkit-scrollbar-thumb {
+  background: #c56d58;
+  border-radius: 10px;
+}
+
+/* Display delete confirmation as a centered popup */
+.delete-confirmation {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 400px;
+  max-width: calc(100vw - 40px);
+  box-sizing: border-box;
+  padding: 24px;
+  background: #fffaf7;
+  border: 1px solid #e6d5ca;
+  border-radius: 16px;
+  z-index: 1000;
+  box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.35);
+}
+
+.delete-confirmation p {
+  margin-top: 0;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
