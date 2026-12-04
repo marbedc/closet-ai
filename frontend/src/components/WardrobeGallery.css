@@ -102,3 +102,29 @@
 .edit-actions .filter-button {
   align-self: stretch;
 }
+
+/* Prevent long filenames from breaking the wardrobe layout */
+.wardrobe-card {
+  min-width: 0;
+}
+
+.wardrobe-card .item-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.wardrobe-item-entry,
+.clothing-item,
+.item-info {
+  min-width: 0;
+}
+
+.item-info strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.edit-filename,
+.delete-confirmation p {
+  overflow-wrap: anywhere;
+}
