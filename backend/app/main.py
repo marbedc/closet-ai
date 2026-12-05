@@ -23,8 +23,11 @@ from app.schemas import (
     ImageAnalysisResponse,
 )
 
+from app.stylist import router as stylist_router
+
 load_dotenv(Path(__file__).resolve().parents[2] / ".env")
 app = FastAPI(title="ClosetAI API")
+app.include_router(stylist_router)
 
 app.add_middleware(
     CORSMiddleware,

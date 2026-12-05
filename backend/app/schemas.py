@@ -56,3 +56,31 @@ class ClothingItemResponse(ImageLabels):
     content_type: str | None
     size: int
     message: str
+
+
+class StylistPreferences(BaseModel):
+    preferred_colors: list[str] = []
+    avoid_colors: list[str] = []
+    style: str | None = None
+
+
+class StylistRequest(BaseModel):
+    user_id: int = 1
+    occasion: str
+    preferences: StylistPreferences = StylistPreferences()
+
+
+class OutfitItem(BaseModel):
+    item_id: str
+    role: str
+
+
+class Outfit(BaseModel):
+    items: list[OutfitItem]
+    explanation: str
+
+
+class StylistResponse(BaseModel):
+    outfits: list[Outfit]
+    needs_clarification: bool = False
+    clarification_question: str | None = None
