@@ -38,6 +38,7 @@ def _build_prompt(wardrobe, occasion, preferences, feedback):
     lines = [
         "You are a personal stylist. Build ONE outfit for the occasion below.",
         "Choose ONLY from the wardrobe items listed. Use each item's exact `id`.",
+
         #"Never invent items. An outfit is a top + bottom, or a dress, plus "
         #"optional shoes and optional outerwear. One item per category.",
         "Never invent items. An outfit is a top + bottom, or a dress. "
@@ -45,11 +46,20 @@ def _build_prompt(wardrobe, occasion, preferences, feedback):
         "in the wardrobe. Choose shoes that match the occasion, color, "
         "and style of the outfit. If no suitable shoes are available, "
         "an outfit without shoes is acceptable. "
+
         "Outerwear is optional. One item per category.",
         "Write a 1-2 sentence explanation that mentions only the items you chose.",
-        "You MUST return an outfit with at least one item. If no item is a "
-        "perfect match, choose the closest available items and say so in the "
-        "explanation.",
+
+        #"You MUST return an outfit with at least one item. If no item is a "
+        #"perfect match, choose the closest available items and say so in the "
+        #"explanation.",
+        "If suitable clothing is available, return a complete outfit. "
+        "If no perfect match exists, choose a reasonable alternative "
+        "that is still appropriate for the requested occasion. "
+        "If no appropriate outfit can be created, return an empty "
+        "outfits list, set needs_clarification to true, and explain "
+        "what clothing the user needs to add."
+
         f"Occasion: {occasion}. Items tagged '{target}' fit best, but the "
         "tags are only a hint. Use color, pattern, and category too.",
         f"Preferred colors: {preferences.preferred_colors or 'none'}",
