@@ -38,9 +38,15 @@ def _build_prompt(wardrobe, occasion, preferences, feedback):
     lines = [
         "You are a personal stylist. Build ONE outfit for the occasion below.",
         "Choose ONLY from the wardrobe items listed. Use each item's exact `id`.",
-        "Never invent items. An outfit is a top + bottom, or a dress, plus "
-        "optional shoes and optional outerwear. One item per category.",
-                "Write a 1-2 sentence explanation that mentions only the items you chose.",
+        #"Never invent items. An outfit is a top + bottom, or a dress, plus "
+        #"optional shoes and optional outerwear. One item per category.",
+        "Never invent items. An outfit is a top + bottom, or a dress. "
+        "Always include one pair of shoes when suitable shoes are available "
+        "in the wardrobe. Choose shoes that match the occasion, color, "
+        "and style of the outfit. If no suitable shoes are available, "
+        "an outfit without shoes is acceptable. "
+        "Outerwear is optional. One item per category.",
+        "Write a 1-2 sentence explanation that mentions only the items you chose.",
         "You MUST return an outfit with at least one item. If no item is a "
         "perfect match, choose the closest available items and say so in the "
         "explanation.",
