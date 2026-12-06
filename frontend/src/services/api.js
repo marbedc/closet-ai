@@ -115,3 +115,34 @@ export async function deleteClothingItem(itemId) {
     throw new Error(result.message || `Could not delete item (${response.status}).`);
   }
 }
+
+export async function getOutfitRecommendation(
+  occasion,
+  preferredColors = [],
+  avoidColors = []
+) {
+  const response = await fetch(`${API_URL}/stylist/recommend`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      user_id: 1,
+      occasion: occasion,
+      preferences: {
+        preferred_colors: preferredColors,
+        avoid_colors: avoidColors,
+      },
+    }),
+  });
+
+  const result = await response.json();
+
+  if (!response.ok) {
+    throw new Error(
+      result.message ||
+      (typeof result.detail === "string" ? result.detail : "") ||
+      `Could not generate outfit (${response.status}).`
+    );
+  }
+
+  return result;
+}
