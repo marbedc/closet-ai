@@ -21,7 +21,8 @@ OCCASION_MAP = {
 }
 
 ROLE = {"Tops": "top", "Bottoms": "bottom", "Dresses": "dress",
-        "Shoes": "shoes", "Outerwear": "outerwear"}
+        "Shoes": "shoes", "Outerwear": "outerwear",
+        "Accessories": "accessory"}
 
 
 class StylistGenerationError(Exception):
@@ -47,8 +48,16 @@ def _build_prompt(wardrobe, occasion, preferences, feedback):
         "and style of the outfit. If no suitable shoes are available, "
         "an outfit without shoes is acceptable. "
 
-        "Outerwear is optional. One item per category.",
-        "Write a 1-2 sentence explanation that mentions only the items you chose.",
+        "Outerwear is optional. "
+        "Include one suitable accessory when available and "
+        "when it complements the outfit's occasion, color, and style. "
+        "Accessories are optional if no suitable accessory is available. "
+        "One item per category.",
+
+       "Write a 1-2 sentence explanation describing the selected items. "
+        "If a preferred color cannot be included because it is unavailable "
+        "or unsuitable for the requested occasion, briefly explain why "
+        "and provide an appropriate alternative.",
 
         #"You MUST return an outfit with at least one item. If no item is a "
         #"perfect match, choose the closest available items and say so in the "

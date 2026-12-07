@@ -58,7 +58,7 @@ def validate_outfit_items(
         return errors
 
     cats = [by_id[i]["category"] for i in selected_ids]
-    for cat in ("Tops", "Bottoms", "Dresses", "Shoes", "Outerwear"):
+    for cat in ("Tops", "Bottoms", "Dresses", "Shoes", "Outerwear", "Accessories"):
         if cats.count(cat) > 1:
             errors.append(f"More than one {cat} item.")
     if "Dresses" in cats and ("Tops" in cats or "Bottoms" in cats):
