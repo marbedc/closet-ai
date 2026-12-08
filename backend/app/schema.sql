@@ -75,6 +75,7 @@ CREATE TABLE IF NOT EXISTS occasions (
 
 CREATE TABLE IF NOT EXISTS clothing_items (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
+    public_id TEXT UNIQUE,
     user_id INTEGER NOT NULL,
 
     name TEXT NOT NULL,
@@ -82,6 +83,8 @@ CREATE TABLE IF NOT EXISTS clothing_items (
 
     image_path TEXT NOT NULL,
     image_url TEXT,
+    content_type TEXT,
+    file_size INTEGER,
 
     category_id INTEGER,
     color_id INTEGER,
@@ -106,6 +109,7 @@ CREATE TABLE IF NOT EXISTS clothing_items (
     ai_category TEXT,
     ai_color TEXT,
     ai_pattern TEXT,
+    ai_occasion TEXT,
     ai_formality_level INTEGER CHECK (
         ai_formality_level IS NULL OR
         ai_formality_level BETWEEN 1 AND 5

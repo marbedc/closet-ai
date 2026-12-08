@@ -1,0 +1,188 @@
+.outfit-card {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  
+  .outfit-card h2 {
+    font-family: 'Playfair Display', Georgia, serif;
+    font-size: 30px;
+    font-weight: 600;
+    color: #302522;
+    letter-spacing: -.8px;
+    margin-bottom: 12px;
+  }
+  
+  .outfit-explanation {
+    color: #82726b;
+    font-size: 14px;
+    line-height: 1.7;
+    margin-bottom: 24px;
+  }
+  
+  .outfit-items {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    margin-bottom: 24px;
+  }
+  
+  .outfit-item {
+    min-width: 0;
+    overflow: hidden;
+    border: 1px solid #eadfd7;
+    border-radius: 12px;
+    background: #fffdfa;
+  }
+  
+  .outfit-item-image {
+    position: relative;
+    height: 180px;
+    background: #f8f1ec;
+  }
+  
+  .outfit-item-image img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+  
+  .outfit-role {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    padding: 5px 9px;
+    border-radius: 6px;
+    background: #f7e3da;
+    color: #ae5a47;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: capitalize;
+  }
+  
+  .outfit-item-info {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding: 12px;
+  }
+  
+  .outfit-item-info strong {
+    color: #55453f;
+    font-size: 12px;
+    text-transform: capitalize;
+    overflow-wrap: anywhere;
+  }
+  
+  .outfit-item-info span {
+    color: #9b8880;
+    font-size: 11px;
+  }
+  
+  .outfit-actions {
+    display: flex;
+    gap: 12px;
+    margin-top: auto;
+    padding-top: 20px;
+  }
+  
+  .outfit-save-button,
+  .outfit-retry-button {
+    flex: 1;
+    padding: 12px;
+    border-radius: 9px;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  
+  .outfit-save-button {
+    background: #c56d58;
+    border: 1px solid #c56d58;
+    color: white;
+  }
+  
+  .outfit-retry-button {
+    background: transparent;
+    border: 1px solid #d9b9ad;
+    color: #c56d58;
+  }
+  
+  .outfit-retry-button:hover:not(:disabled) {
+    background: #f8e9e3;
+  }
+  
+  .outfit-actions button:disabled {
+    opacity: .55;
+    cursor: not-allowed;
+  }
+  
+  @media (max-width: 600px) {
+    .outfit-items {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  
+    .outfit-item-image {
+      height: 150px;
+    }
+  }
+
+  /* Adaptive outfit layout */
+
+.outfit-card {
+    padding: 26px;
+  }
+  
+  .outfit-card h2 {
+    font-size: 30px;
+    margin-bottom: 10px;
+  }
+  
+  .outfit-card .eyebrow {
+    font-size: 11px;
+    margin-bottom: 12px;
+  }
+  
+  .outfit-explanation {
+    font-size: 13px;
+    line-height: 1.6;
+    margin-bottom: 22px;
+  }
+  
+  .outfit-items {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+  }
+  
+  /* Use a balanced 2 x 2 layout for four items */
+  
+  .outfit-items:has(> .outfit-item:nth-child(4)) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  
+  .outfit-item-image {
+    height: 175px;
+  }
+  
+  .outfit-item-info {
+    padding: 10px;
+  }
+  
+  .outfit-item-info strong {
+    font-size: 12px;
+  }
+  
+  .outfit-item-info span {
+    font-size: 11px;
+  }
+  
+  .outfit-actions {
+    padding-top: 10px;
+  }
+  
+  @media (max-width: 600px) {
+    .outfit-items {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }

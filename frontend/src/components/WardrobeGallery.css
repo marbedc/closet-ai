@@ -1,0 +1,272 @@
+.filter-options {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: -10px 0 18px;
+}
+
+.filter-options label {
+  flex: 0 0 auto;
+}
+
+.filter-options select {
+  width: auto;
+  min-width: 150px;
+}
+
+.wardrobe-item-entry {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.item-actions,
+.edit-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.item-actions {
+  padding: 0 11px 11px;
+}
+
+.item-actions button {
+  flex: 1;
+}
+
+.delete-button {
+  padding: 7px 10px;
+  border: 1px solid #e8c4ba;
+  border-radius: 7px;
+  color: #a64e43;
+  background: #fff8f6;
+  cursor: pointer;
+  font: inherit;
+  font-size: 11px;
+}
+
+.delete-button:hover:not(:disabled) {
+  background: #fce9e4;
+}
+
+.delete-confirmation {
+  padding: 14px;
+  border: 1px solid #e8c4ba;
+  border-radius: 12px;
+  background: #fff8f6;
+}
+
+.delete-confirmation p,
+.edit-filename {
+  margin-bottom: 12px;
+  color: #76645d;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.delete-confirmation .edit-actions {
+  justify-content: flex-end;
+}
+
+.wardrobe-edit-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+  padding: 18px;
+}
+
+.wardrobe-edit-form h3,
+.edit-filename {
+  margin-top: 0;
+}
+
+.wardrobe-edit-form h3 {
+  margin-bottom: -10px;
+  color: #55453f;
+  font-family: 'Playfair Display', serif;
+  font-size: 18px;
+  font-weight: 500;
+}
+
+.edit-actions {
+  margin-top: 4px;
+}
+
+.edit-actions .primary-button {
+  justify-content: center;
+  width: auto;
+  margin-top: 0;
+}
+
+.edit-actions .filter-button {
+  align-self: stretch;
+}
+
+/* Prevent long filenames from breaking the wardrobe layout */
+.wardrobe-card {
+  min-width: 0;
+}
+
+.wardrobe-card .item-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.wardrobe-item-entry,
+.clothing-item,
+.item-info {
+  min-width: 0;
+}
+
+.item-info strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.edit-filename,
+.delete-confirmation p {
+  overflow-wrap: anywhere;
+}
+
+/* Make the wardrobe gallery vertically scrollable */
+.wardrobe-card .item-grid {
+  max-height: 650px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding-right: 8px;
+  align-content: start;
+}
+
+/* Wardrobe scrollbar styling */
+.wardrobe-card .item-grid::-webkit-scrollbar {
+  width: 6px;
+}
+
+.wardrobe-card .item-grid::-webkit-scrollbar-track {
+  background: #f5eee8;
+  border-radius: 10px;
+}
+
+.wardrobe-card .item-grid::-webkit-scrollbar-thumb {
+  background: #c56d58;
+  border-radius: 10px;
+}
+
+/* Display delete confirmation as a centered popup */
+.delete-confirmation {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 400px;
+  max-width: calc(100vw - 40px);
+  box-sizing: border-box;
+  padding: 24px;
+  background: #fffaf7;
+  border: 1px solid #e6d5ca;
+  border-radius: 16px;
+  z-index: 1000;
+  box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.35);
+}
+
+.delete-confirmation p {
+  margin-top: 0;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+/* Compact horizontal wardrobe layout */
+
+.wardrobe-card .item-grid {
+  grid-template-columns: minmax(0, 1fr);
+  max-height: 350px;
+  gap: 10px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding-right: 8px;
+}
+
+/* Horizontal clothing card */
+
+.wardrobe-card .clothing-item {
+  display: grid;
+  grid-template-columns: 105px minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  border-radius: 10px;
+  background: #fffdfa;
+}
+
+/* Clothing image on the left */
+
+.wardrobe-card .item-image {
+  grid-column: 1;
+  grid-row: 1 / 3;
+  height: 100%;
+  min-height: 125px;
+  background: #f8f1ec;
+}
+
+.wardrobe-card .item-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+/* Clothing information on the right */
+
+.wardrobe-card .item-info {
+  grid-column: 2;
+  grid-row: 1;
+  padding: 10px 12px 5px;
+  gap: 3px;
+  min-width: 0;
+}
+
+.wardrobe-card .item-info strong {
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wardrobe-card .item-info span {
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+/* Edit and delete buttons */
+
+.wardrobe-card .item-actions {
+  grid-column: 2;
+  grid-row: 2;
+  padding: 5px 12px 10px;
+  gap: 8px;
+  align-items: center;
+}
+
+.wardrobe-card .item-actions button {
+  flex: 1;
+  min-width: 0;
+  font-size: 11px;
+  padding: 6px 8px;
+  white-space: nowrap;
+}
+
+/* Small screen support */
+
+@media (max-width: 480px) {
+  .wardrobe-card .clothing-item {
+    grid-template-columns: 85px minmax(0, 1fr);
+  }
+
+  .wardrobe-card .item-actions {
+    gap: 5px;
+    padding: 5px 8px 10px;
+  }
+
+  .wardrobe-card .item-actions button {
+    padding: 6px 4px;
+    font-size: 10px;
+  }
+}
