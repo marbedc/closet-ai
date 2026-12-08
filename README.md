@@ -102,10 +102,15 @@ source .venv/bin/activate
 pip install "fastapi[standard]" python-multipart python-dotenv google-genai langgraph pytest
 ```
 
-Start the backend development server:
+Start the backend development server from the `backend` directory:
 
 ```bash
 fastapi dev app/main.py
+```
+OR
+
+```bash
+python -m uvicorn app.main:app --reload
 ```
 
 The backend should be available at:
@@ -119,6 +124,11 @@ FastAPI automatically provides interactive API documentation at:
 ```text
 http://127.0.0.1:8000/docs
 ```
+
+If you receive a No module named 'app' error, verify that:
+1. You are inside the backend directory.
+2. The virtual environment is activated.
+3. backend/app/__init__.py exists.
 
 ## Frontend setup
 
