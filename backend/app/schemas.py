@@ -84,3 +84,19 @@ class StylistResponse(BaseModel):
     outfits: list[Outfit]
     needs_clarification: bool = False
     clarification_question: str | None = None
+
+
+
+class SaveOutfitRequest(BaseModel):
+    user_id: int = 1
+    occasion: str
+    explanation: str = ""
+    items: list[str] = Field(min_length=1)
+
+
+class SavedOutfitResponse(BaseModel):
+    id: int
+    occasion: str
+    explanation: str
+    items: list[OutfitItem]
+    message: str

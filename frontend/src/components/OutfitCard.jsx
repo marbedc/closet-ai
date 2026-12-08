@@ -1,4 +1,5 @@
-import { getImageUrl } from '../services/api.js'
+import { useEffect, useState } from 'react'
+import { getImageUrl, saveOutfit } from '../services/api.js'
 import './OutfitCard.css'
 
 function OutfitCard({
@@ -8,6 +9,15 @@ function OutfitCard({
   onTryAnother,
   isGenerating,
 }) {
+  const [saveStatus, setSaveStatus] = useState('idle') // idle | saving | saved | error
+  const [saveMessage, setSaveMessage] = useState('')
+
+  // A new outfit means the previous "saved" state no longer applies.
+  useEffect(() => {
+    setSaveStatus('idle')
+    setSaveMessage('')
+  }, [outfit])
+
   const matchedItems = (outfit?.items || [])
     .map((recommendedItem) => {
       const clothingItem = wardrobeItems.find(
@@ -22,6 +32,21 @@ function OutfitCard({
       }
     })
     .filter(Boolean)
+
+  async function handleSave() {
+    setSaveStatus('saving')
+    setSaveMessage('')
+
+    try {
+      const itemIds = (outfit?.items || []).map((item) => item.item_id)
+      await saveOutfit(occasion, outfit.explanation, itemIds)
+      setSaveStatus('saved')
+      setSaveMessage('Outfit saved!')
+    } catch (error) {
+      setSaveStatus('error')
+      setSaveMessage(error.message || 'Could not save outfit.')
+    }
+  }
 
   return (
     <section className="card outfit-card">
@@ -62,13 +87,27 @@ function OutfitCard({
         </p>
       )}
 
+      {saveMessage && (
+        <p
+          className={`message ${saveStatus === 'saved' ? 'success' : 'error'}`}
+          role={saveStatus === 'error' ? 'alert' : 'status'}
+        >
+          {saveMessage}
+        </p>
+      )}
+
       <div className="outfit-actions">
         <button
           type="button"
           className="outfit-save-button"
-          disabled
+          onClick={handleSave}
+          disabled={saveStatus === 'saving' || saveStatus === 'saved'}
         >
-          ♡ Save outfit
+          {saveStatus === 'saving'
+            ? 'Saving...'
+            : saveStatus === 'saved'
+              ? '♥ Saved'
+              : '♡ Save outfit'}
         </button>
 
         <button

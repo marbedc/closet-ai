@@ -346,3 +346,47 @@ def delete_wardrobe_item(item_id: str, database_path: Path) -> bool:
             )
 
     return True
+
+
+def save_outfit(
+    occasion: str,
+    explanation: str,
+    items: list[tuple[str, str]],
+    database_path: Path,
+) -> int:
+    """Save an outfit. items is a list of (public_id, role). Returns the outfit id."""
+    with closing(_connect(database_path)) as connection:
+        with connection:  # rolls back everything if any item is invalid
+            user_id = _local_user_id(connection)
+            cursor = connection.execute(
+                """
+                INSERT INTO outfits (user_id, name, description, occasion)
+                VALUES (?, ?, ?, ?)
+                """,
+                (
+                    user_id,
+                    f"{occasion.strip().title()} outfit",
+                    explanation,
+                    occasion.strip(),
+                ),
+            )
+            outfit_id = int(cursor.lastrowid)
+            for order, (public_id, role) in enumerate(items):
+                row = connection.execute(
+                    """
+                    SELECT id FROM clothing_items
+                    WHERE public_id = ? AND user_id = ? AND status = 'active'
+                    """,
+                    (public_id, user_id),
+                ).fetchone()
+                if row is None:
+                    raise ValueError(f"Unknown clothing item: {public_id}")
+                connection.execute(
+                    """
+                    INSERT INTO outfit_items (
+                        outfit_id, clothing_item_id, item_role, display_order
+                    ) VALUES (?, ?, ?, ?)
+                    """,
+                    (outfit_id, int(row["id"]), role, order),
+                )
+    return outfit_id

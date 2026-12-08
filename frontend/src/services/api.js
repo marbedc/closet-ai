@@ -146,3 +146,28 @@ export async function getOutfitRecommendation(
 
   return result;
 }
+
+export async function saveOutfit(occasion, explanation, itemIds) {
+  const response = await fetch(`${API_URL}/outfits`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      user_id: 1,
+      occasion,
+      explanation,
+      items: itemIds,
+    }),
+  });
+  const result = await response.json();
+
+  if (!response.ok) {
+    const detail = Array.isArray(result.detail)
+      ? result.detail.map((d) => (typeof d === "string" ? d : d.msg)).join(" ")
+      : result.detail;
+    throw new Error(
+      result.message || detail || `Could not save outfit (${response.status}).`
+    );
+  }
+
+  return result;
+}
